@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>THE ABYSSAL THRONE | Under the Pressure</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=MedievalSharp&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --deep-sea: #000814;
+            --gold: #d4af37;
+            --water-blue: #003566;
+            --blood: #660708;
+            --parchment: #e0e1dd;
+        }
+
+        body {
+            background-color: var(--deep-sea);
+            color: var(--parchment);
+            font-family: 'MedievalSharp', cursive;
+            margin: 0;
+            padding: 10px;
+            background-image: linear-gradient(rgba(0, 53, 102, 0.1) 1px, transparent 1px);
+            background-size: 100% 3px;
+        }
+
+        .throne-room {
+            max-width: 600px;
+            margin: 20px auto;
+            border: 5px solid var(--gold);
+            border-image: linear-gradient(to bottom, #d4af37, #332a00) 1;
+            padding: 30px;
+            background: rgba(0, 8, 20, 0.95);
+            box-shadow: 0 0 50px rgba(0, 53, 102, 0.5);
+            text-align: center;
+        }
+
+        h1 {
+            font-family: 'Cinzel', serif;
+            color: var(--gold);
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            border-bottom: 2px double var(--gold);
+            padding-bottom: 10px;
+        }
+
+        .pressure-gauge {
+            width: 100%;
+            height: 25px;
+            background: #111;
+            border: 1px solid var(--gold);
+            margin: 20px 0;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .pressure-fill {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, #003566, #00f5ff);
+            transition: width 1s ease-in-out;
+            box-shadow: 0 0 15px #00f5ff;
+        }
+
+        .btn-gold {
+            background: transparent;
+            color: var(--gold);
+            border: 2px solid var(--gold);
+            padding: 15px 20px;
+            font-family: 'Cinzel', serif;
+            text-transform: uppercase;
+            cursor: pointer;
+            width: 100%;
+            margin: 10px 0;
+            transition: 0.3s;
+        }
+
+        .btn-gold:hover {
+            background: var(--gold);
+            color: black;
+        }
+
+        input {
+            background: transparent;
+            border: none;
+            border-bottom: 2px solid var(--gold);
+            color: white;
+            font-size: 1.2em;
+            text-align: center;
+            width: 90%;
+            margin-bottom: 20px;
+            outline: none;
+        }
+
+        .scroll-box {
+            background: #000;
+            border-left: 3px solid var(--gold);
+            padding: 15px;
+            margin: 20px 0;
+            text-align: left;
+            font-size: 0.85em;
+            height: 100px;
+            overflow-y: auto;
+            color: #888;
+        }
+
+        .role-reveal {
+            border: 1px solid var(--blood);
+            padding: 15px;
+            margin: 20px 0;
+            background: rgba(102, 7, 8, 0.15);
+        }
+
+        #houseList div { margin: 5px 0; color: var(--gold); }
+    </style>
+</head>
+<body>
+
+<div class="throne-room">
+    <h1>Abyssal Throne</h1>
+
+    <div id="lobby">
+        <p>The Ocean Rises. Who dares claim the Throne?</p>
+        <input type="text" id="houseName" placeholder="Enter House Name..." maxlength="15">
+        <button class="btn-gold" onclick="joinHouse()">Register Allegiance</button>
+        <div id="houseList"></div>
+        <button id="startBtn" class="btn-gold" style="display:none; border-color:var(--blood); color:var(--blood);" onclick="beginGame()">SEAL THE HATCH (START)</button>
+    </div>
+
+    <div id="game" style="display:none;">
+        <div class="pressure-gauge">
+            <div id="o2fill" class="pressure-fill"></div>
+        </div>
+        <p id="statusText">PRESSURE STABLE: 100% OXYGEN</p>
+
+        <div class="role-reveal">
+            <h2 id="myRole" style="color:var(--gold);">---</h2>
+            <p id="myDuty">Waiting for the Council to convene...</p>
+        </div>
+
+        <div class="scroll-box" id="audit">
+            * Ravens report: The Council has reached the ocean floor.
+        </div>
+
+        <button class="btn-gold" onclick="performAction('work')">EXERT INFLUENCE (-1 Gold)</button>
+        <button class="btn-gold" onclick="performAction('rest')">RECOVER STRENGTH</button>
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getDatabase, ref, set, onValue, update } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+    // ---------------------------------------------------------
+    // 1. PASTE YOUR FIREBASE CONFIG FROM THE CONSOLE BELOW
+    // ---------------------------------------------------------
+    const firebaseConfig = {
+        apiKey: "AIzaSyDnXJ62mRBxaqjIIf-qkUluUJ7mVcE-lDY",
+        authDomain: "abyssalthrone.firebaseapp.com",
+        projectId: "abyssalthrone",
+        storageBucket: "abyssalthrone.firebasestorage.app",
+        messagingSenderId: "925974286854",
+        appId: "1:925974286854:web:63f6bfd3f12e06a13fe987",
+        measurementId: "G-RXBXKTW8B6"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const gameRef = ref(db, 'abyssal_game');
+    const myId = Math.random().toString(36).substring(7);
+
+    // 2. JOIN GAME
+    window.joinHouse = function() {
+        const name = document.getElementById('houseName').value;
+        if(!name) return alert("Identify your House!");
+        set(ref(db, 'abyssal_game/players/' + myId), { name: name, role: "Pending" });
+    };
+
+    // 3. UPDATE PLAYER LIST
+    onValue(ref(db, 'abyssal_game/players'), (snapshot) => {
+        const players = snapshot.val();
+        if(!players) return;
+        const ids = Object.keys(players);
+        document.getElementById('houseList').innerHTML = ids.map(id => `<div>• House ${players[id].name}</div>`).join('');
+        if(ids.length >= 4) document.getElementById('startBtn').style.display = 'block';
+    });
+
+    // 4. START GAME
+    window.beginGame = function() {
+        onValue(ref(db, 'abyssal_game/players'), (snap) => {
+            const players = snap.val();
+            const ids = Object.keys(players);
+            let roles = ["THE SIREN", "THE HIGH WARDEN", "THE WHISPERER", "THE MAESTER"];
+            while(roles.length < ids.length) roles.push("THE MAESTER");
+            roles.sort(() => Math.random() - 0.5);
+            ids.forEach((id, i) => update(ref(db, 'abyssal_game/players/' + id), { role: roles[i] }));
+            update(gameRef, { status: "STARTED", oxygen: 100 });
+        }, { onlyOnce: true });
+    };
+
+    // 5. GAME LOOP
+    onValue(gameRef, (snapshot) => {
+        const data = snapshot.val();
+        if(data && data.status === "STARTED") {
+            document.getElementById('lobby').style.display = 'none';
+            document.getElementById('game').style.display = 'block';
+            document.getElementById('o2fill').style.width = data.oxygen + "%";
+            
+            onValue(ref(db, 'abyssal_game/players/' + myId), (me) => {
+                const myData = me.val();
+                document.getElementById('myRole').innerText = myData.role;
+                if(myData.role === "THE SIREN") {
+                    document.getElementById('myRole').style.color = "#880808";
+                    document.getElementById('myDuty').innerText = "Betray the Council. Sabotage the air vents.";
+                } else {
+                    document.getElementById('myRole').style.color = "#d4af37";
+                    document.getElementById('myDuty').innerText = "Protect the realm. Find the traitor.";
+                }
+            });
+        }
+    });
+
+    window.performAction = function(type) {
+        const audit = document.getElementById('audit');
+        audit.innerHTML = `<div>* House has ${type === 'work' ? 'exerted influence' : 'rested'}.</div>` + audit.innerHTML;
+    };
+</script>
+
+</body>
+</html>
